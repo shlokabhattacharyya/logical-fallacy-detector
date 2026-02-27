@@ -1,0 +1,12 @@
+mark[data-fallacy-index] {
+  transition: all 0.15s ease;
+}
+
+mark[data-fallacy-index]:hover {
+  filter: brightness(1.3) !important;
+  box-shadow: 0 0 8px rgba(106, 159, 216, 0.4) !important;
+}
+
+mark[data-fallacy-index]:active {
+  opacity: 0.95 !important;
+}

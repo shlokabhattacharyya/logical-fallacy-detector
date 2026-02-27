@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fallacy Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --navy:    #1c2535;
+    --navy2:   #253348;
+    --blue:    #6a9fd8;
+    --blue-dim: rgba(106,159,216,0.15);
+    --text:    #ffffff;
+    --muted:   rgba(255,255,255,0.28);
+    --faint:   rgba(255,255,255,0.07);
+    --high:    #e07060;
+    --med:     #e0a050;
+    --low:     #6a9fd8;
+  }
+
+  body {
+    width: 272px;
+    background: var(--navy);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+    border-radius: 22px;
+  }
+
+  .header {
+    height: 148px;
+    position: relative;
+    overflow: hidden;
+    background: var(--navy);
+  }
+
+  .header::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 150px; height: 220px;
+    background: var(--navy2);
+    transform: skewX(-16deg) translateX(32px);
+    z-index: 0;
+  }
+
+  .header-text {
+    position: absolute;
+    left: 18px; top: 18px;
+    z-index: 2;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 7px;
+  }
+
+  .title {
+    font-size: 27px;
+    font-weight: 900;
+    color: var(--text);
+    letter-spacing: -1px;
+    line-height: 1.05;
+  }
+
+  .title em {
+    font-style: normal;
+    color: var(--blue);
+  }
+
+  .brain-svg {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+    width: 110px;
+    height: 110px;
+  }
+
+  .body {
+    padding: 14px 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .key-row {
+    display: flex;
+    background: var(--faint);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .key-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    padding: 10px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: rgba(255,255,255,0.85);
+    outline: none;
+  }
+
+  .key-input::placeholder { color: rgba(255,255,255,0.2); }
+
+  .key-save {
+    background: rgba(255,255,255,0.1);
+    border: none;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.45);
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: color 0.15s;
+  }
+
+  .key-save:hover { color: rgba(255,255,255,0.8); }
+  .key-save.saved { color: #6dcf90; }
+
+  .scan-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--blue);
+    border: none;
+    border-radius: 11px;
+    color: #0d1520;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: -0.2px;
+    transition: opacity 0.15s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  .scan-btn:hover { opacity: 0.88; }
+  .scan-btn:active { transform: scale(0.98); }
+  .scan-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .clear-btn {
+    width: 100%;
+    padding: 9px;
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 11px;
+    color: rgba(255,255,255,0.3);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: none;
+  }
+
+  .clear-btn:hover { border-color: var(--high); color: var(--high); }
+
+  .status {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: none;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .status.loading { display: flex; color: rgba(255,255,255,0.45); background: var(--faint); }
+  .status.error   { display: flex; color: var(--high); background: rgba(224,112,96,0.1); }
+  .status.success { display: flex; color: #6dcf90; background: rgba(109,207,144,0.1); }
+
+  .spinner {
+    width: 11px; height: 11px;
+    border: 1.5px solid rgba(255,255,255,0.15);
+    border-top-color: rgba(255,255,255,0.6);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .results {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 0;
+  }
+
+  .results.visible { display: flex; }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bar-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: rgba(255,255,255,0.3);
+    width: 28px;
+    flex-shrink: 0;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 5px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .bar-row.high .bar-fill { background: var(--high); }
+  .bar-row.med  .bar-fill { background: var(--med); }
+  .bar-row.low  .bar-fill { background: var(--low); }
+
+  .bar-n {
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.6);
+    width: 14px;
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .total-row {
+    display: none;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 0 2px;
+  }
+
+  .total-row.visible { display: flex; }
+
+  .total-num {
+    font-size: 38px;
+    font-weight: 900;
+    color: var(--text);
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+
+  .total-label {
+    font-size: 12px;
+    color: rgba(255,255,255,0.3);
+    padding-bottom: 3px;
+  }
+
+  .footer {
+    padding: 8px 16px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-text {
+    font-size: 9px;
+    font-family: 'DM Mono', monospace;
+    color: rgba(255,255,255,0.15);
+    letter-spacing: 0.5px;
+  }
+
+  .api-hint {
+    font-size: 9px;
+    font-family: 'DM Mono', monospace;
+    color: rgba(255,255,255,0.15);
+  }
+
+  .api-hint a { color: var(--blue); text-decoration: none; opacity: 0.7; }
+  .api-hint a:hover { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-text">
+    <div class="eyebrow">Logic Scanner</div>
+    <div class="title">Find<br>the <em>flaw.</em></div>
+  </div>
+
+  <svg class="brain-svg" viewBox="0 0 110 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="30,70 18,52 36,48" fill="rgba(106,159,216,0.18)" stroke="rgba(106,159,216,0.45)" stroke-width="0.8"/>
+    <polygon points="36,48 18,52 28,34" fill="rgba(106,159,216,0.22)" stroke="rgba(106,159,216,0.5)" stroke-width="0.8"/>
+    <polygon points="28,34 36,48 48,36" fill="rgba(106,159,216,0.28)" stroke="rgba(106,159,216,0.6)" stroke-width="0.8"/>
+    <polygon points="28,34 48,36 42,22" fill="rgba(106,159,216,0.2)" stroke="rgba(106,159,216,0.45)" stroke-width="0.8"/>
+    <polygon points="42,22 48,36 58,26" fill="rgba(106,159,216,0.3)" stroke="rgba(106,159,216,0.55)" stroke-width="0.8"/>
+    <polygon points="36,48 48,36 52,52" fill="rgba(106,159,216,0.35)" stroke="#6a9fd8" stroke-width="0.9"/>
+    <polygon points="36,48 52,52 30,70" fill="rgba(106,159,216,0.15)" stroke="rgba(106,159,216,0.4)" stroke-width="0.8"/>
+    <polygon points="30,70 52,52 46,72" fill="rgba(106,159,216,0.2)" stroke="rgba(106,159,216,0.4)" stroke-width="0.8"/>
+    <polygon points="30,70 46,72 35,82" fill="rgba(106,159,216,0.12)" stroke="rgba(106,159,216,0.3)" stroke-width="0.8"/>
+    <polygon points="58,26 48,36 52,52" fill="rgba(106,159,216,0.25)" stroke="rgba(106,159,216,0.5)" stroke-width="0.8"/>
+    <polygon points="58,26 52,52 68,44" fill="rgba(106,159,216,0.32)" stroke="#6a9fd8" stroke-width="1"/>
+    <polygon points="58,26 68,44 74,28" fill="rgba(106,159,216,0.22)" stroke="rgba(106,159,216,0.45)" stroke-width="0.8"/>
+    <polygon points="74,28 68,44 84,38" fill="rgba(106,159,216,0.28)" stroke="rgba(106,159,216,0.5)" stroke-width="0.8"/>
+    <polygon points="68,44 52,52 64,60" fill="rgba(106,159,216,0.4)" stroke="#6a9fd8" stroke-width="1"/>
+    <polygon points="64,60 68,44 84,38" fill="rgba(106,159,216,0.3)" stroke="rgba(106,159,216,0.55)" stroke-width="0.8"/>
+    <polygon points="64,60 84,38 86,58" fill="rgba(106,159,216,0.22)" stroke="rgba(106,159,216,0.45)" stroke-width="0.8"/>
+    <polygon points="64,60 86,58 80,74" fill="rgba(106,159,216,0.18)" stroke="rgba(106,159,216,0.4)" stroke-width="0.8"/>
+    <polygon points="52,52 46,72 64,60" fill="rgba(106,159,216,0.2)" stroke="rgba(106,159,216,0.4)" stroke-width="0.8"/>
+    <polygon points="46,72 64,60 80,74" fill="rgba(106,159,216,0.15)" stroke="rgba(106,159,216,0.35)" stroke-width="0.8"/>
+    <polygon points="46,72 80,74 60,86" fill="rgba(106,159,216,0.1)" stroke="rgba(106,159,216,0.3)" stroke-width="0.8"/>
+    <polygon points="52,52 64,60 58,50" fill="rgba(106,159,216,0.55)" stroke="#6a9fd8" stroke-width="1.2"/>
+
+    <circle cx="58" cy="51" r="10" fill="rgba(106,159,216,0.07)"/>
+  </svg>
+</div>
+
+<div class="body">
+
+  <div class="key-row">
+    <input class="key-input" id="apiKey" type="password" placeholder="gsk_ api key..." />
+    <button class="key-save" id="saveKey">Save</button>
+  </div>
+
+  <button class="scan-btn" id="scanBtn">
+    <span id="scanBtnText">Scan this page</span>
+  </button>
+
+  <button class="clear-btn" id="clearBtn">✕ Clear highlights</button>
+
+  <div class="status loading" id="statusLoading">
+    <div class="spinner"></div>
+    <span>Analysing page...</span>
+  </div>
+  <div class="status error" id="statusError"></div>
+  <div class="status success" id="statusSuccess"></div>
+
+  <div class="total-row" id="totalRow">
+    <div class="total-num" id="totalNum">0</div>
+    <div class="total-label">fallacies found</div>
+  </div>
+
+  <div class="results" id="resultsChart">
+    <div class="bar-row high">
+      <span class="bar-label">high</span>
+      <div class="bar-track"><div class="bar-fill" id="barHigh"></div></div>
+      <span class="bar-n" id="numHigh">0</span>
+    </div>
+    <div class="bar-row med">
+      <span class="bar-label">med</span>
+      <div class="bar-track"><div class="bar-fill" id="barMed"></div></div>
+      <span class="bar-n" id="numMed">0</span>
+    </div>
+    <div class="bar-row low">
+      <span class="bar-label">low</span>
+      <div class="bar-track"><div class="bar-fill" id="barLow"></div></div>
+      <span class="bar-n" id="numLow">0</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  <span class="footer-text">groq · llama-3.3-70b</span>
+  <span class="api-hint"><a href="https://console.groq.com" target="_blank">get free key ↗</a></span>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
